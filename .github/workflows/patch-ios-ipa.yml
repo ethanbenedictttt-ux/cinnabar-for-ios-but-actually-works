@@ -16,7 +16,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: 'stable'
 
       - name: Install build dependencies
         run: |
@@ -25,7 +25,8 @@ jobs:
 
       - name: Generate vanilla asset carriers
         run: |
-          make assets || make help
+          make assets
+          ls -lh .local/assets/compiled
 
       - name: Download latest unsigned iOS IPA from Cinnabar releases
         run: |
