@@ -1,3 +1,28 @@
+name: Build Complete Cinnabar iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-and-inject:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libudev-dev unzip zip curl jq
+
       - name: Cache compiled assets
         uses: actions/cache@v4
         with:
@@ -24,3 +49,19 @@
             cp "$IPA_FOUND" Cinnabar-arm64-unsigned.ipa
           }
           ls -lh Cinnabar-arm64-unsigned.ipa
+
+      - name: Inject .local/assets/compiled into App.app/local/assets/compiled
+        run: |
+          mkdir -p ipa_work
+          unzip -q Cinnabar-arm64-unsigned.ipa -d ipa_work
+          APP_DIR=$(find ipa_work/Payload -maxdepth 1 -name "*.app" | head -n 1)
+          mkdir -p "$APP_DIR/local/assets/compiled"
+          cp -r .local/assets/compiled/* "$APP_DIR/local/assets/compiled/"
+          cd ipa_work
+          zip -qr ../Cinnabar-iOS-LiveContainer.ipa Payload
+
+      - name: Upload LiveContainer-ready IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cinnabar-iOS-LiveContainer
+          path: Cinnabar-iOS-LiveContainer.ipa
