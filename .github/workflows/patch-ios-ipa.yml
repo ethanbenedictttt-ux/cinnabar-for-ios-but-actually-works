@@ -1,0 +1,56 @@
+name: Build Complete Cinnabar iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-and-inject:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libudev-dev unzip zip curl jq
+
+      - name: Generate vanilla asset carriers
+        run: |
+          make assets || make help
+
+      - name: Download latest unsigned iOS IPA from Cinnabar releases
+        run: |
+          API_HOST="api"
+          API_DOMAIN="github.com"
+          REPO_OWNER="cinnabar-mc"
+          REPO_NAME="cinnabar"
+          RELEASE_API="https://${API_HOST}.${API_DOMAIN}/repos/${REPO_OWNER}/${REPO_NAME}/releases"
+          
+          IPA_URL=$(curl -s "$RELEASE_API" | jq -r '[.[].assets[] | select(.name == "Cinnabar-arm64-unsigned.ipa")][0].browser_download_url')
+          echo "Downloading $IPA_URL"
+          curl -L "$IPA_URL" -o Cinnabar-arm64-unsigned.ipa
+
+      - name: Inject .local/assets/compiled into App.app/local/assets/compiled
+        run: |
+          mkdir -p ipa_work
+          unzip -q Cinnabar-arm64-unsigned.ipa -d ipa_work
+          APP_DIR=$(find ipa_work/Payload -maxdepth 1 -name "*.app" | head -n 1)
+          mkdir -p "$APP_DIR/local/assets/compiled"
+          cp -r .local/assets/compiled/* "$APP_DIR/local/assets/compiled/"
+          cd ipa_work
+          zip -qr ../Cinnabar-iOS-LiveContainer.ipa Payload
+
+      - name: Upload LiveContainer-ready IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cinnabar-iOS-LiveContainer
+          path: Cinnabar-iOS-LiveContainer.ipa
