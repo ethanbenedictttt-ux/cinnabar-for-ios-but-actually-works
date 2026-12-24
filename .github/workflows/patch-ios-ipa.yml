@@ -28,11 +28,12 @@ jobs:
           path: |
             target
             .local/assets/compiled
-          key: cinnabar-0.3.5-assets-${{ hashFiles('Cargo.lock', 'Makefile') }}
+          key: cinnabar-0.3.5-noaudio-${{ hashFiles('Cargo.lock', 'Makefile') }}
 
       - name: Generate ONLY non-audio asset carriers
         run: |
-          make atmosphere-assets entity-assets || make assets
+          grep -E '^[a-zA-Z0-9_-]+:' Makefile || true
+          make atmosphere-assets entity-assets || cargo run --release --bin assetc -- prepare --accept-eula --carriers atmosphere,entity
           mkdir -p tiny_assets
           cp .local/assets/compiled/* tiny_assets/
           rm -f tiny_assets/*.mcbeaud tiny_assets/*.mcbepcm
