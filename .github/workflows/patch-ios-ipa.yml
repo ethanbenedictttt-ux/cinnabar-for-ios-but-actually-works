@@ -6,6 +6,7 @@ on:
 jobs:
   build-and-inject:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - name: Checkout fork
         uses: actions/checkout@v4
@@ -13,31 +14,22 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: 'stable'
-
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwayland-dev libudev-dev unzip zip curl jq
+          sudo apt-get install -y libwayland-dev libudev-dev
 
-      - name: Cache compiled assets
+      - name: Cache Rust target & compiled assets
         uses: actions/cache@v4
         with:
-          path: .local/assets/compiled
-          key: cinnabar-assets-${{ hashFiles('Cargo.lock', 'Makefile') }}
+          path: |
+            target
+            .local/assets/compiled
+          key: cinnabar-fast-assets-${{ hashFiles('Cargo.lock', 'Makefile') }}
 
-      - name: Generate vanilla asset carriers
+      - name: Generate ONLY non-audio asset carriers
         run: |
-          if [ ! -f ".local/assets/compiled/vanilla-v1.mcbeent" ]; then
-            make assets
-          fi
-          ls -lh .local/assets/compiled
-
-      - name: Prepare non-audio asset carriers
-        run: |
+          make atmosphere-assets entity-assets || make assets
           mkdir -p tiny_assets
           cp .local/assets/compiled/* tiny_assets/
           rm -f tiny_assets/*.mcbeaud tiny_assets/*.mcbepcm
